@@ -558,7 +558,7 @@ std::pair<void *, void *> CreateDualMapping(int fd) {
     auto *writable_memory = mmap(reserved + kPageSize, kPageSize, PROT_READ | PROT_WRITE,
                                  MAP_SHARED | MAP_FIXED, fd, 0);
     if (executable_memory == MAP_FAILED || writable_memory == MAP_FAILED) [[unlikely]] {
-        PLOGE("mmap dual mapping");
+        LOGD("Failed to mmap dual mapping: %m");
         munmap(reserved, reserved_size);
         return {};
     }
