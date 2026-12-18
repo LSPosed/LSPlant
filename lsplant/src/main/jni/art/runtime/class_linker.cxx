@@ -35,6 +35,10 @@ private:
     inline static auto art_quick_to_interpreter_bridge_ =
             "art_quick_to_interpreter_bridge"_sym.as<void(void *)>;
 
+    inline static auto GetOptimizedCodeForWithFrameCheck_ =
+        "_ZN3art15instrumentation15Instrumentation19GetOptimizedCodeForEPNS_9ArtMethodEb"_sym
+            .as<void *(ArtMethod *, bool)>;
+
     inline static auto GetOptimizedCodeFor_ =
         "_ZN3art15instrumentation15Instrumentation19GetOptimizedCodeForEPNS_9ArtMethodE"_sym
             .as<void *(ArtMethod *)>;
@@ -192,6 +196,9 @@ private:
 
     static void *GetOptimizedCodeFor(ArtMethod *method) {
         if constexpr (is_arch_v<Arch::kX86>) {
+            if (GetOptimizedCodeForWithFrameCheck_) [[likely]] {
+                return GetOptimizedCodeForWithFrameCheck_(method, true);
+            }
             extern void *(*get_optimized_code_for)(ArtMethod *)asm(
                 "lsplant_bridge_get_optimized_code_for");
             get_optimized_code_for =
@@ -232,6 +239,8 @@ private:
                     .previous
                 )");
             }(method);
+        } else if (GetOptimizedCodeForWithFrameCheck_) [[likely]] {
+            return GetOptimizedCodeForWithFrameCheck_(method, true);
         } else if (GetOptimizedCodeFor_) [[likely]] {
             return GetOptimizedCodeFor_(method);
         } else {
@@ -242,7 +251,7 @@ private:
 public:
     static bool Init(JNIEnv *env, const HookHandler &handler) {
         if (!handler(SetEntryPointsToInterpreter_)) [[likely]] {
-            if (handler(GetOptimizedCodeFor_, GetOptimizedCodeForL_, true)) [[likely]] {
+            if (handler(GetOptimizedCodeForWithFrameCheck_, GetOptimizedCodeFor_, GetOptimizedCodeForL_, true)) [[likely]] {
                 auto obj = JNI_FindClass(env, "java/lang/Object");
                 if (!obj) {
                     return false;
