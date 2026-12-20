@@ -59,6 +59,19 @@ export class Instrumentation {
             backup(thiz, MaybeUseBackupMethod(art_method, nullptr));
         };
 
+    inline static auto ReinitializeMethodsCodeWithFrameCheck_ =
+        "_ZN3art15instrumentation15Instrumentation23ReinitializeMethodsCodeEPNS_9ArtMethodEb"_sym
+            .hook
+            ->*[]<MemBackup auto backup>(Instrumentation *thiz, ArtMethod *art_method,
+                                         bool check_nterp_frame_size) static -> void {
+        if (IsDeoptimized(art_method)) {
+            LOGV("skip update entrypoint on deoptimized method %s",
+                 art_method->PrettyMethod(true).c_str());
+            return;
+        }
+        return backup(thiz, MaybeUseBackupMethod(art_method, nullptr), check_nterp_frame_size);
+    };
+
 public:
     static bool Init(bool java_debuggable, const HookHandler &handler) {
         if (!java_debuggable) [[likely]] {
@@ -66,7 +79,7 @@ public:
         }
         int sdk_int = GetAndroidApiLevel();
         if (sdk_int >= kSdkPie) [[likely]] {
-            if (!handler(ReinitializeMethodsCode_, InitializeMethodsCode_, UpdateMethodsCodeToInterpreterEntryPoint_)) {
+            if (!handler(ReinitializeMethodsCodeWithFrameCheck_, ReinitializeMethodsCode_, InitializeMethodsCode_, UpdateMethodsCodeToInterpreterEntryPoint_)) {
                 return false;
             }
         }
