@@ -899,9 +899,9 @@ using ::lsplant::IsHooked;
 
     if (DoHook(target, hook, backup)) {
         std::apply(
-            [backup_method, target_method_id = env->FromReflectedMethod(target_method)](auto... v) {
+            [backup, target_method_id = env->FromReflectedMethod(target_method)](auto... v) {
                 ((*v == target_method_id &&
-                  (LOGD("Propagate internal used method because of hook"), *v = backup_method)) ||
+                  (LOGD("Propagate internal used method because of hook"), *v = reinterpret_cast<jmethodID>(backup))) ||
                  ...);
             },
             kInternalMethods);
@@ -943,15 +943,14 @@ using ::lsplant::IsHooked;
     });
     // Encode before the backup is unregistered: with opaque JNI ids (java-debuggable runtime)
     // this call goes through JniIdManager::EncodeGenericId, which relies on IsBackup().
-    auto *backup_method = env->FromReflectedMethod(reflected_backup);
     // FIXME: not atomic, but should be fine
     hooked_methods_.erase(backup);
     proxied_backup_methods_.erase(backup);
     env->DeleteGlobalRef(reflected_backup);
     if (DoUnHook(target, backup)) {
         std::apply(
-            [backup_method, target_method_id = env->FromReflectedMethod(target_method)](auto... v) {
-                ((*v == backup_method && (LOGD("Propagate internal used method because of unhook"),
+            [backup, target_method_id = env->FromReflectedMethod(target_method)](auto... v) {
+                ((*v == reinterpret_cast<jmethodID>(backup) && (LOGD("Propagate internal used method because of unhook"),
                                           *v = target_method_id)) ||
                  ...);
             },
